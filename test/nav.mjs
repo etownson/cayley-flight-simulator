@@ -295,6 +295,23 @@ approach('8 m/s crosswind and gusts of 1 m/s rms', { n: -3, e: 8 }, 1.0);
   row('Heading flown inbound (course 022 true, crabbed into the wind)', hdgIn, 22 - Math.asin(10 * Math.cos(course) / r.fm.out.tas) / D2R, 'deg', 1.5);
 }
 
+// ---------------------------------------------------------------- direct to an airport
+{
+  section('GPS direct to a place');
+  const nv = new Nav(); nv.setAirport(airport, runways, geo, '36'); nv.setData(raw);
+  at(nv, 0, 0, 500);
+  const r = nv.directToPlace('DEST', geo.lat(0), geo.lon(20 * NM));
+  row('Distance', r.distNm, 20, 'NM', 1e-6);
+  row('Bearing, magnetic', r.bearing, 90 - nv.out.variation, 'deg', 1e-6);
+  const o = at(nv, 0, 0, 500);
+  yes('The indicator follows it', o.source === 'GPS' && o.cdi.valid && o.gps.ident === 'DEST');
+  row('The panel agrees on distance', o.gps.distNm, 20, 'NM', 1e-6);
+  row('One mile right of the leg', at(nv, 5 * NM, -NM, 500, 90, 120).gps.xtkNm, 1, 'NM', 1e-6);
+  yes('Beyond the flat frame is refused and the old target kept', nv.directToPlace('AWAY', geo.lat(0), geo.lon(700e3)) === null && nv.gps.target.ident === 'DEST');
+  const dl = new Nav(); dl.setAirport(airport, [], new Geo(-17, 179.5));
+  row('Across the date line', dl.directToPlace('EAST', -17, -179.5).distNm, 60.04 * Math.cos(17 * D2R), 'NM', 0.05);
+}
+
 // ---------------------------------------------------------------- report
 const fmt = (v) => (typeof v !== 'number' ? String(v) : !Number.isFinite(v) ? 'none' : Math.abs(v) >= 100 ? v.toFixed(0) : Number.isInteger(v) ? String(v) : v.toFixed(2));
 let bad = 0, total = 0;

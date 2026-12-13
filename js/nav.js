@@ -501,6 +501,18 @@ export class Nav {
     this.epoch++;
     return target ? `Direct ${target.ident}` : 'Direct-to off';
   }
+  // Direct to a latitude/longitude, and point the course indicator at the GPS.
+  // Returns { bearing, distNm } from here, or null if it is off the usable frame.
+  directToPlace(ident, lat, lon) {
+    const geo = this.geo, p = this.pos;
+    if (!geo) return null;
+    const t = geo.toLocal(lat, geo.lon0 + wrap180(lon - geo.lon0));
+    if (Math.hypot(t.e, t.n) > LOAD_RADIUS) return null;
+    this.directTo({ ident, e: t.e, n: t.n });
+    this.source = 'gps';
+    const de = t.e - p.e, dn = t.n - p.n;
+    return { bearing: wrap360(Math.atan2(de, dn) * R2D - (this.magnetic ? this.variation(p.e, p.n) : 0)), distNm: Math.hypot(de, dn) / NM };
+  }
   // One key: direct to the NAV1 station, then the ADF station, then the airport, then off.
   // The GPS knows where a station is whether or not its signal reaches the aircraft.
   stepDirect() {

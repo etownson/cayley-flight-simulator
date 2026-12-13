@@ -176,7 +176,8 @@ the panel as you turn.
 **Navigation** (`js/nav.js`). Real VOR, DME and NDB stations from the
 OurAirports navaid file: position, frequency, elevation, power class and the
 declination each VOR was aligned to. One NAV receiver with an OBS, a DME, an
-ADF and a GPS direct-to. The panel has a VOR/ILS indicator (course and
+ADF and a GPS direct-to, which takes a tuned station or any airport code
+within 600 km. The panel has a VOR/ILS indicator (course and
 glideslope needles, TO/FROM, NAV and GS flags) above the tachometer and an ADF
 below it; the radio stack shows the NAV1 frequency, the ident once the station
 is actually received, DME distance, closing speed and time to the station.
@@ -222,7 +223,8 @@ E engine · Z autopilot (arrows then set heading and altitude).
 
 Navigation: U J tune NAV 1 through stations in range · O L course knob ·
 Y centre the course · X autopilot follows the NAV course · G autopilot flies
-the approach · 4 5 tune the ADF · 6 GPS direct-to · 7 indicator source.
+the approach · 4 5 tune the ADF · 6 GPS direct-to ·
+7 indicator source · / GPS direct to any airport by code.
 
 Systems: 8 pitot heat · 9 set the heading gyro to the compass · 0 fuel tank ·
 - carburettor heat · Q altimeter to QNH. The Faults list injects failures.

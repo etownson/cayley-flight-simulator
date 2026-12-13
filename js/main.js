@@ -89,7 +89,7 @@ const KEYS = [
   [['KeyM', 'KeyN'], 'M  N', 'Mixture'], [['KeyE'], 'E', 'Engine'], [['KeyC'], 'C', 'View'], [null, 'Drag', 'Look'],
   [['KeyT'], 'T', 'Time'], [['KeyR'], 'R', 'Restart'], [['KeyP'], 'P', 'Pause'], [null, 'Esc', 'Menu'],
   [['KeyU', 'KeyJ'], 'U  J', 'Tune NAV'], [['KeyO', 'KeyL'], 'O  L', 'Course knob'], [['KeyY'], 'Y', 'Centre course'], [['KeyX'], 'X', 'AP follows NAV'],
-  [['KeyG'], 'G', 'AP flies approach'], [null, '4  5', 'Tune ADF'], [null, '6  7', 'GPS direct, source'], [null, '8', 'Pitot heat'],
+  [['KeyG'], 'G', 'AP flies approach'], [null, '4  5', 'Tune ADF'], [null, '6  7', 'GPS direct, source'], [['Slash'], '/', 'GPS to airport'], [null, '8', 'Pitot heat'],
   [null, '9', 'Set gyro to compass'], [null, '0', 'Fuel tank'], [['Comma', 'Period'], ',  .', 'Propeller'], [['KeyQ'], 'Q', 'Altimeter'],
 ];
 function drawKeys(layout) {
@@ -100,8 +100,39 @@ function drawKeys(layout) {
 }
 drawKeys(null);
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(drawKeys).catch(() => {});
-$('keysBtn').onclick = () => { $('keys').hidden = !$('keys').hidden; $('faults').hidden = true; };
-$('faultsBtn').onclick = () => { $('faults').hidden = !$('faults').hidden; $('keys').hidden = true; };
+$('keysBtn').onclick = () => { $('keys').hidden = !$('keys').hidden; $('faults').hidden = true; closeDirect(); };
+$('faultsBtn').onclick = () => { $('faults').hidden = !$('faults').hidden; $('keys').hidden = true; closeDirect(); };
+
+// GPS direct-to: type any airport code in flight
+function openDirect() {
+  $('keys').hidden = true; $('faults').hidden = true;
+  $('direct').hidden = false; $('directId').value = ''; $('directId').focus();
+}
+function closeDirect() { $('directId').blur(); $('direct').hidden = true; }    // the blur gives the keys back to the aircraft
+async function directToAirport(id) {
+  const from = S.airport;
+  // US pilots drop the K: GSO is KGSO
+  const a = await resolveAirport(id) || (id.length === 3 ? await resolveAirport('K' + id) : null);
+  if (S.mode !== 'fly' || S.airport !== from) return;        // the flight ended while the data loaded
+  if (!a) { const none = !(await loadRunwayData()).size; toast(none ? 'No airport data' : `${id} not found`, none ? 'The airport list could not be loaded' : '', 2.4); return; }
+  const r = nav.directToPlace(a.id, a.lat, a.lon);
+  if (!r) { toast(`${a.id} is too far`, `Within 600 km of ${from.id} only`, 2.4); return; }
+  toast(`Direct ${a.id}`, `${String(Math.round(r.bearing) % 360).padStart(3, '0')}° · ${r.distNm.toFixed(1)} NM`, 3);
+}
+// opened by the key press itself, not on the next frame: what is typed next must never reach the controls
+window.addEventListener('keydown', (e) => {
+  if (S.mode !== 'fly' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Slash' || (e.key === '/' && !e.shiftKey)) { e.preventDefault(); openDirect(); }
+});
+$('directBtn').onclick = () => { if ($('direct').hidden) openDirect(); else closeDirect(); };
+$('directId').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^a-z0-9-]/gi, ''); });
+$('directId').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDirect();
+  if (e.key !== 'Enter') return;
+  const id = e.target.value.trim().toUpperCase();
+  closeDirect();
+  if (id) directToAirport(id);
+});
 
 $('airportGrid').innerHTML = AIRPORTS.map((a) => `<button data-id="${a.id}">${a.name}<span>${a.where}</span></button>`).join('');
 $('airportBtn').onclick = () => { $('airportList').hidden = !$('airportList').hidden; $('planeList').hidden = true; };
@@ -311,7 +342,7 @@ async function startFlight() {
   input.look.yaw = 0; input.look.pitch = 0; input.zoom = 0;
   $('menu').classList.add('gone');
   document.body.classList.add('flying');
-  $('hud').hidden = !S.hud; $('keysBtn').hidden = false; $('faultsBtn').hidden = false;
+  $('hud').hidden = !S.hud; $('keysBtn').hidden = false; $('faultsBtn').hidden = false; $('directBtn').hidden = false;
   if (!S.hint) { S.hint = true; $('keys').hidden = false; setTimeout(() => { $('keys').hidden = true; }, 9000); }
   if (S.startMode === 'runway') toast(`Runway ${S.dep.id}`, 'B releases the parking brake', 4);
 }
@@ -319,7 +350,7 @@ function toMenu() {
   S.mode = 'menu'; S.view = 'orbit';
   $('menu').classList.remove('gone');
   document.body.classList.remove('flying');
-  $('hud').hidden = true; $('keysBtn').hidden = true; $('keys').hidden = true; $('faultsBtn').hidden = true; $('faults').hidden = true;
+  $('hud').hidden = true; $('keysBtn').hidden = true; $('keys').hidden = true; $('faultsBtn').hidden = true; $('faults').hidden = true; $('directBtn').hidden = true; closeDirect();
   sound.setLevel(0);
   place();
 }
