@@ -497,6 +497,7 @@ function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   frameAvg += (dt * 1000 - frameAvg) * 0.05;
+  input.poll(dt);
   handleKeys();
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
   if (!S.terrain || !S.weather) { renderer.setRenderTarget(null); renderer.clear(); return; }

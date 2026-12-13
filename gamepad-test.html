@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Controller test</title>
+<style>
+body{font:15px system-ui;max-width:760px;margin:30px auto;padding:0 16px;background:#14181d;color:#e8edf2}
+.row{display:grid;grid-template-columns:80px 1fr 70px;gap:12px;align-items:center;margin:8px 0}
+.bar{height:16px;background:#2b333c;position:relative;border-radius:4px}
+.dot{position:absolute;top:0;width:8px;height:16px;margin-left:-4px;background:#5ac8fa;border-radius:3px}
+button{font:inherit;padding:8px 12px;margin:4px 4px 4px 0;cursor:pointer}
+#btns span{display:inline-block;padding:6px 10px;margin:3px;background:#2b333c;border-radius:4px}
+#btns .on{background:#5ac8fa;color:#000}
+textarea{width:100%;height:220px;box-sizing:border-box;font:13px ui-monospace,monospace}
+</style>
+<h1>Controller test</h1>
+<p id="status">Click this page, then press a button on the stick.</p>
+<div id="axes"></div><div id="btns"></div>
+<h2>Record a control</h2>
+<p>Click a name, then move only that control through its full range within 5 seconds.</p>
+<div id="steps"></div><p id="rec"></p>
+<textarea id="out" readonly></textarea>
+<script type="module">
+import { HOTAS4_BUTTONS } from './js/input.js';
+const $ = (id) => document.getElementById(id);
+let rec = null, shape = '', lastStamp = null, lastChange = 0;
+for (const name of ['Throttle: forward, then back', 'Twist: left, then right', 'Paddle: left, then right', 'Stick: left, then right', 'Stick: forward, then back', 'Hat switch: up, right, down, left', 'Trigger', 'Other buttons, one at a time']) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { rec = { name, end: performance.now() + 5000, ax: {}, bt: [] }; b.blur(); };
+  $('steps').append(b);
+}
+function frame(t) {
+  requestAnimationFrame(frame);
+  const pads = [...navigator.getGamepads()].filter(Boolean);
+  const g = pads.find((p) => /044f|thrustmaster|hotas/i.test(p.id)) || pads[0];
+  if (!g) {
+    $('status').textContent = 'No controller visible. Click this page, then press a button on the stick.';
+    if (rec) { rec = null; $('rec').textContent = 'Not recorded: no controller visible.'; }
+    return;
+  }
+  if (g.timestamp !== lastStamp) { lastStamp = g.timestamp; lastChange = t; }
+  $('status').textContent = `${g.id} | mapping: ${g.mapping || 'non-standard'} | last update ${((t - lastChange) / 1000).toFixed(1)} s ago | page ${document.hasFocus() ? 'focused' : 'NOT focused, click it'}`;
+  const key = g.id + g.axes.length + '/' + g.buttons.length;
+  if (key !== shape) {
+    shape = key;
+    $('axes').innerHTML = g.axes.map((_, i) => `<div class="row"><span>axis ${i}</span><div class="bar"><div class="dot"></div></div><span class="v"></span></div>`).join('');
+    $('btns').innerHTML = g.buttons.map((_, i) => `<span>${i}${/Product: b67c/i.test(g.id) && HOTAS4_BUTTONS[i] ? ': ' + HOTAS4_BUTTONS[i].what : ''}</span>`).join('');
+  }
+  g.axes.forEach((v, i) => {
+    const r = $('axes').children[i];
+    r.querySelector('.dot').style.left = Math.max(0, Math.min(100, (v + 1) * 50)) + '%';
+    r.querySelector('.v').textContent = v.toFixed(2);
+  });
+  g.buttons.forEach((b, i) => $('btns').children[i].classList.toggle('on', b.pressed));
+  if (!rec) return;
+  g.axes.forEach((v, i) => { const s = rec.ax[i] ||= [v]; if (Math.abs(v - s[s.length - 1]) > 0.2) s.push(v); });
+  g.buttons.forEach((b, i) => { if (b.pressed && !rec.bt.includes(i)) rec.bt.push(i); });
+  const left = rec.end - performance.now();
+  $('rec').textContent = `Recording "${rec.name}": ${Math.max(0, left / 1000).toFixed(1)} s`;
+  if (left > 0) return;
+  const moved = Object.entries(rec.ax).filter(([, s]) => s.length > 1).map(([i, s]) => `axis ${i}: ${s.map((v) => v.toFixed(2)).join(' > ')}`);
+  if (rec.bt.length) moved.push('buttons: ' + rec.bt.join(', '));
+  if (!$('out').value) $('out').value = `${g.id} | ${g.mapping || 'non-standard'} | ${g.axes.length} axes, ${g.buttons.length} buttons\nresting: ${g.axes.map((v) => v.toFixed(2)).join(' ')}\n`;
+  $('out').value += `${rec.name} => ${moved.join('; ') || 'nothing moved'}\n`;
+  $('rec').textContent = 'Recorded. Pick the next control.';
+  rec = null;
+}
+requestAnimationFrame(frame);
+</script></html>
